@@ -1,0 +1,12 @@
+version: "3.8"
+services:
+  backend:
+    build: .
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+      - ./outputs:/app/outputs
+    ports:
+      - "8000:8000"
+    environment:
+      - EXTERNAL_API=false

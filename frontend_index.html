@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>PulsePoint — GenAI Video Generator (Demo)</title>
+</head>
+<body>
+  <h1>PulsePoint — Demo</h1>
+  <form id="frm">
+    <label>Prompt:<br/><textarea id="prompt" rows="4" cols="60">A cinematic sunrise over mountains</textarea></label><br/>
+    <label>Style: <input id="style" value="cinematic"/></label><br/>
+    <label>Length (s): <input id="length" type="number" value="6" /></label><br/>
+    <label>FPS: <input id="fps" type="number" value="12" /></label><br/>
+    <button type="submit">Generate</button>
+  </form>
+
+  <div id="status"></div>
+  <video id="player" controls style="max-width:80%; margin-top:20px;"></video>
+
+<script>
+const apiBase = "http://localhost:8000";
+
+document.getElementById("frm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const prompt = document.getElementById("prompt").value;
+  const style = document.getElementById("style").value;
+  const length_seconds = parseInt(document.getElementById("length").value || "6");
+  const fps = parseInt(document.getElementById("fps").value || "12");
+  const resp = await fetch(`${apiBase}/generate`, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({prompt, style, length_seconds, fps})
+  });
+  const data = await resp.json();
+  document.getElementById("status").innerText = "Job queued: " + data.job_id;
+  pollStatus(data.job_id);
+});
+
+async function pollStatus(job_id){
+  const statusEl = document.getElementById("status");
+  const player = document.getElementById("player");
+  const interval = setInterval(async () => {
+    const resp = await fetch(`${apiBase}/status/${job_id}`);
+    const data = await resp.json();
+    statusEl.innerText = JSON.stringify(data, null, 2);
+    if(data.status === "done"){
+      clearInterval(interval);
+      // load the generated video; backend serves the file under outputs/ - open it with file server or implement /download endpoint
+      const url = `${apiBase}/download/${job_id}`; // optional endpoint - implement if needed
+      // fallback: fetch raw bytes then create blob URL if backend exposes outputs via static files
+      // try direct fetch of outputs path
+      const outPath = data.output || data.result;
+      // attempt to load directly
+      player.src = `http://localhost:8000/${outPath}`;
+    } else if(data.status === "failed"){
+      clearInterval(interval);
+      statusEl.innerText = "Job failed: " + (data.error || "unknown");
+    }
+  }, 2000);
+}
+</script>
+</body>
+</html>
